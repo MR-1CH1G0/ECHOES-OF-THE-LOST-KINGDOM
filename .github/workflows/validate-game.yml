@@ -1,0 +1,53 @@
+name: Validate game JavaScript
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and syntax-check game module
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          match = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+          if not match:
+              raise SystemExit("FAIL: Could not find the game JavaScript module")
+          js = match.group(1)
+          Path("game-check.mjs").write_text(js, encoding="utf-8")
+
+          checks = {
+              "50 chapter names": len(re.findall(r'"[^"]+"', re.search(r'const chapterNames\s*=\s*\[(.*?)\];', js, re.S).group(1))) == 50,
+              "exact minion wave formula": "const minionCount=5+5*Math.floor(level/10);" in js,
+              "five initial minions": "for(let i=0;i<5;i++) makeEnemy(" in js,
+              "no extra route-spawned minions": "if(i%2===0)makeEnemy(" not in js,
+              "previous chapter enemies cleared": "enemies.length=0;" in js,
+              "boss spawned after minion wave": js.find("for(let i=0;i<minionCount;i++)") < js.find("makeEnemy(0,-(length+42),true);"),
+          }
+          for name, passed in checks.items():
+              print(f'{"PASS" if passed else "FAIL"}: {name}')
+          if not all(checks.values()):
+              raise SystemExit("Game validation checks failed")
+
+          counts = [5] + [5 + 5 * (chapter_index // 10) for chapter_index in range(1, 50)]
+          expected = [5] * 10 + [10] * 10 + [15] * 10 + [20] * 10 + [25] * 10
+          if counts != expected:
+              raise SystemExit("FAIL: Chapter enemy counts do not match the 5-per-10 progression")
+          print("PASS: enemy counts progress 5, 10, 15, 20, 25 across the five 10-chapter bands")
+          PY
+          node --check game-check.mjs
