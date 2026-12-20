@@ -29,3 +29,14 @@ Serve the repository as a static site (for example, `python -m http.server 8000`
 
 ## Validation
 GitHub Actions extracts the inline JavaScript module and runs Node syntax and structural checks. Real gameplay QA is still required on desktop and mobile browsers.
+
+## Enable GitHub Pages deployment
+The latest observed Pages workflow run failed at the **Configure Pages** step, before uploading the site. The repository owner must enable Pages once:
+
+1. Open the repository on GitHub and choose **Settings**.
+2. Open **Pages** under **Code and automation**.
+3. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+4. Save the setting, then open **Actions** and re-run **Deploy game to GitHub Pages** (or push a new commit).
+5. Wait for the deploy workflow to complete successfully. The published URL will be shown in the workflow's deployment environment.
+
+If Configure Pages still fails, inspect that step's log in **Actions**; repository or organization policy may be preventing Pages from being enabled. This setting cannot be changed through the repository file edits made here.
