@@ -247,7 +247,7 @@ function makeEnemy(x,z,boss=false){
  if(boss)g.scale.setScalar(1.65); else g.scale.setScalar(.72);
  g.position.set(x,0,z); enemies.push({g,hp:boss?10+Math.floor(level/5)*2:2,boss,alive:true,hit:0,baseX:x,baseZ:z}); return g;
 }
-for(let i=0;i<7;i++) makeEnemy((i%2?1:-1)*(2.4+Math.random()*2),-8-i*8);
+for(let i=0;i<5;i++) makeEnemy((i%2?1:-1)*(2.4+Math.random()*2),-8-i*8);
 makeEnemy(0,-72,true);
 const projectiles=[];
 const supplies=[];
@@ -344,6 +344,9 @@ addEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='e'){
 function nextLevel(){
  if(!started)return;
  if(level<49){
+  // Clear the previous chapter's enemies so waves and bosses do not stack.
+  for(const e of enemies){if(e.alive)scene.remove(e.g);}
+  enemies.length=0;
   level++;
   // Each chapter expands the playable route and increases enemy pressure.
   const length=110+level*28;
@@ -355,7 +358,6 @@ function nextLevel(){
    if(level===3){mesh(new THREE.ConeGeometry(2+Math.random()*2,5+Math.random()*5,6),new THREE.MeshStandardMaterial({color:0x70423b,emissive:0x321008}),x,2,z);}
    else if(level===4){mesh(new THREE.CylinderGeometry(1,1.4,2.3,8),new THREE.MeshStandardMaterial({color:0x276e83}),x,1,z);}
    else {mesh(new THREE.ConeGeometry(2.5,5,6),level===5?mats.dark:mats.leaves,x,2.2,z);}
-   if(i%2===0)makeEnemy(x*.45,z-5,false);
   }
   // A chapter-long wave of smaller enemies guards the approach to its boss.
   const minionCount=5+5*Math.floor(level/10);
