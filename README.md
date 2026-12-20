@@ -1,20 +1,26 @@
-# Echoes of the Lost Kingdom — Adventure World
+# Echoes of the Lost Kingdom
 
 A browser-playable 3D fantasy adventure prototype built with Three.js.
 
-## Play locally
-Open `index.html` through a local static server (for example, `python -m http.server 8000`) and visit `http://localhost:8000`.
+## Run locally
+Serve the repository as a static site (for example, `python -m http.server 8000`) and open `http://localhost:8000`.
 
 ## Controls
-- Desktop: WASD to move, Space to jump, J to swing your sword, K to cast a firebolt.
-- Mobile: left virtual joystick; on-screen Jump, Sword, Fire, and Next Level buttons.
+- **Desktop:** WASD move, Shift sprint, Space jump, J sword attack, K firebolt, E gather nearby supplies, F eat, G drink.
+- **Mobile:** left virtual joystick plus on-screen Jump, Sword, Fire, Next Level, Gather, Eat, and Drink buttons.
 
-## Current prototype
-- Third-person 3D scene with generated forest, village ruins, platforms, and portal.
-- Player health and mana HUD.
-- Shadow-creature enemies, melee attack, and firebolt.
-- Eight chapter progression prototype.
+## Current features
+- Third-person 3D adventure with eight story regions.
+- Generated forests, ruins, a village route, platforms, enemies, and a portal.
+- Health and mana, plus hunger and thirst survival meters.
+- Gatherable food, water, wood, treasure, and ancient relics.
+- Food and water can be consumed from the inventory to restore survival meters.
+- Shadow-creature combat with sword attacks and firebolts.
 - Responsive touch controls.
 
-## Notes
-This is an early playable prototype. Models, animations, audio, deeper survival systems, treasure hunts, and the additional island/zombie/fantasy biomes are planned for future iterations.
+## Next development milestones
+- Replace placeholder geometry with authored character and environment models.
+- Add a proper island free-roam region, treasure maps, crafting, campfires, and zombie variants.
+- Add audio, animations, save/load, quests, and branching story outcomes.
+
+This is an early prototype; features and balance will continue to evolve.
