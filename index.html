@@ -424,7 +424,7 @@ function animate(){
   jumpV-=18*dt;player.position.y+=jumpV*dt;
   if(player.position.y<=0){player.position.y=0;jumpV=0;grounded=true;}
   if(jumpV<=0){for(const p of platforms){const top=p.position.y+p.scale.y/2;if(player.position.x>=p.position.x-p.scale.x/2-.3&&player.position.x<=p.position.x+p.scale.x/2+.3&&player.position.z>=p.position.z-p.scale.z/2-.3&&player.position.z<=p.position.z+p.scale.z/2+.3&&player.position.y<=top&&player.position.y>=top-.65){player.position.y=top;jumpV=0;grounded=true;break;}}}
-  player.rotation.y=Math.atan2(s,-f||.001);
+  if(Math.hypot(s,f)>.05)player.rotation.y=Math.atan2(s,f);
   for(const item of supplies){if(item.active){item.g.rotation.y+=dt*.9;item.g.position.y=.65+Math.sin(performance.now()*.002+item.phase)*.13;if(Math.hypot(player.position.x-item.g.position.x,player.position.z-item.g.position.z)<1.35){item.active=false;scene.remove(item.g);if(item.type==='food')food++;else if(item.type==='water')water++;else if(item.type==='wood')woodCount++;else if(item.type==='treasure')treasure+=10;else {relicCount++;treasure+=20;}showMessage(item.type==='relic'?'Ancient relic recovered!':'Supplies collected.');updateBars();}}}
   // Basic enemy pursuit and contact damage
   const minionsAlive=enemies.some(e=>e.alive&&!e.boss);
