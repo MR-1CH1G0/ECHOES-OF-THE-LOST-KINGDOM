@@ -118,8 +118,9 @@ const mats = {
 };
 const boxGeo = new THREE.BoxGeometry(1,1,1);
 const sphereGeo = new THREE.SphereGeometry(1,12,10);
+let chapterObjects=[],buildingChapter=false;
 function mesh(geo, mat, x,y,z,sx=1,sy=1,sz=1) {
- const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true; m.receiveShadow=true; scene.add(m); return m;
+ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true; m.receiveShadow=true; scene.add(m); if(buildingChapter)chapterObjects.push(m); return m;
 }
 const ground=mesh(new THREE.PlaneGeometry(100000,100000),mats.grass,0,-.18,0,1,1,1); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true;
 const path=mesh(new THREE.PlaneGeometry(22,100000),mats.path,0,-.16,0); path.rotation.x=-Math.PI/2; path.receiveShadow=true;
@@ -205,7 +206,7 @@ function buildDungeon(){
  for(const [x,z] of [[1045,1045],[1045,1095]]){
   dungeonBlock(x,0.55,z,2,1.1,2,mats.gold);
   const chest=mesh(boxGeo,mats.gold,x,1.25,z,1.4,.65,1);
-  chest.userData.dungeonChest=true;
+  chest.userData.dungeonChest=true;chest.userData.opened=false;dungeonChests.push(chest);
  }
 }
 buildDungeon();
@@ -218,6 +219,7 @@ surfaceDungeonRune.rotation.y=Math.PI/2;
 function useDungeonGate(){
  if(!started)return false;
  const p=player.position;
+ if(dungeonState.inside){const chest=dungeonChests.find(c=>!c.userData.opened&&c.position.distanceTo(p)<3.2);if(chest){chest.userData.opened=true;chest.visible=false;treasure+=50;relicCount++;showMessage('Dungeon cache opened! +50 gold and an ancient relic.');updateBars();return true;}}
  if(!dungeonState.inside && Math.hypot(p.x-dungeonState.entrance.x,p.z-dungeonState.entrance.z)<5){
   dungeonState.inside=true;player.position.copy(dungeonState.spawn);
   scene.fog.near=8;scene.fog.far=180;scene.background.setHex(0x171923);
@@ -238,6 +240,7 @@ function useDungeonGate(){
 }
 
 const enemies=[];
+const dungeonChests=[];
 function makeEnemy(x,z,boss=false){
  const g=new THREE.Group(); scene.add(g);
  const ebody=new THREE.Mesh(boss?new THREE.DodecahedronGeometry(.9):new THREE.BoxGeometry(.8,1.25,.65),boss?mats.enemy:mats.dark);
@@ -295,8 +298,9 @@ function consume(kind){
 function fireball(){
  if(mana<15||spellCooldown>0)return;
  mana-=15; spellCooldown=.6; updateBars();
- const p=mesh(sphereGeo,mats.fire,player.position.x,1.25,player.position.z-1,.25,.25,.25);
- projectiles.push({m:p,v:new THREE.Vector3(0,0,-1),life:1.8});
+ const direction=new THREE.Vector3(Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y)).normalize();
+ const p=mesh(sphereGeo,mats.fire,player.position.x+direction.x,1.25,player.position.z+direction.z,.25,.25,.25);
+ projectiles.push({m:p,v:direction,life:1.8});
  showMessage('Firebolt cast!');
 }
 function slash(){
@@ -333,7 +337,7 @@ stickZone.addEventListener('pointerup',resetStick);stickZone.addEventListener('p
 document.getElementById('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(grounded){jumpV=7.5;grounded=false;}});
 document.getElementById('attackBtn').addEventListener('pointerdown',e=>{e.preventDefault();slash();});
 document.getElementById('spellBtn').addEventListener('pointerdown',e=>{e.preventDefault();fireball();});
-document.getElementById('interactBtn').addEventListener('pointerdown',e=>{e.preventDefault();nextLevel();});
+document.getElementById('interactBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(!useDungeonGate())nextLevel();});
 document.getElementById('gatherBtn').addEventListener('pointerdown',e=>{e.preventDefault();collectSupplies();});
 document.getElementById('eatBtn').addEventListener('pointerdown',e=>{e.preventDefault();consume('food');});
 document.getElementById('drinkBtn').addEventListener('pointerdown',e=>{e.preventDefault();consume('water');});
@@ -343,11 +347,15 @@ addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 addEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='e'){if(!useDungeonGate())collectSupplies();}if(e.key.toLowerCase()==='f')consume('food');if(e.key.toLowerCase()==='g')consume('water');});
 function nextLevel(){
  if(!started)return;
+ const remaining=enemies.filter(e=>e.alive);
+ if(remaining.length){const minions=remaining.filter(e=>!e.boss).length;showMessage(minions?`Defeat all ${minions} remaining shadow creatures before facing the boss.`:'Defeat the chapter boss before advancing!');return;}
  if(level<49){
   // Clear the previous chapter's enemies so waves and bosses do not stack.
   for(const e of enemies){if(e.alive)scene.remove(e.g);}
   enemies.length=0;
   level++;
+  for(const object of chapterObjects){scene.remove(object);if(object.geometry)object.geometry.dispose();}
+  chapterObjects=[];buildingChapter=true;
   // Each chapter expands the playable route and increases enemy pressure.
   const length=110+level*28;
   scene.fog.far=18000+level*250;
@@ -375,6 +383,8 @@ function nextLevel(){
    platforms.push(p);
   }
   player.position.set(0,0,8); health=Math.min(100,health+18);mana=100;
+  for(let i=0;i<12;i++){const x=(Math.random()-.5)*12,z=-8-Math.random()*42;addSupply(i%2?'food':'water',x,z);}
+  buildingChapter=false;
   showMessage('Chapter '+(level+1)+': '+chapterNames[level]);
   updateBars();
  } else {
@@ -406,28 +416,33 @@ function animate(){
   const forward=-(joy.y||0), side=joy.x||0;
   let f=forward+(keys.w?1:0)-(keys.s?1:0), s=side+(keys.d?1:0)-(keys.a?1:0);
   const len=Math.hypot(f,s)||1;f/=len;s/=len;
-  player.position.x+=s*dt*6;
-  player.position.z-=f*dt*6;
+  const moveSpeed=keys.shift?9:6;
+  player.position.x+=s*dt*moveSpeed;
+  player.position.z-=f*dt*moveSpeed;
   player.position.z=THREE.MathUtils.clamp(player.position.z,-49000,49000);
   player.position.x=THREE.MathUtils.clamp(player.position.x,-49000,49000);
   jumpV-=18*dt;player.position.y+=jumpV*dt;
   if(player.position.y<=0){player.position.y=0;jumpV=0;grounded=true;}
+  if(jumpV<=0){for(const p of platforms){const top=p.position.y+p.scale.y/2;if(player.position.x>=p.position.x-p.scale.x/2-.3&&player.position.x<=p.position.x+p.scale.x/2+.3&&player.position.z>=p.position.z-p.scale.z/2-.3&&player.position.z<=p.position.z+p.scale.z/2+.3&&player.position.y<=top&&player.position.y>=top-.65){player.position.y=top;jumpV=0;grounded=true;break;}}}
   player.rotation.y=Math.atan2(s,-f||.001);
   for(const item of supplies){if(item.active){item.g.rotation.y+=dt*.9;item.g.position.y=.65+Math.sin(performance.now()*.002+item.phase)*.13;if(Math.hypot(player.position.x-item.g.position.x,player.position.z-item.g.position.z)<1.35){item.active=false;scene.remove(item.g);if(item.type==='food')food++;else if(item.type==='water')water++;else if(item.type==='wood')woodCount++;else if(item.type==='treasure')treasure+=10;else {relicCount++;treasure+=20;}showMessage(item.type==='relic'?'Ancient relic recovered!':'Supplies collected.');updateBars();}}}
   // Basic enemy pursuit and contact damage
+  const minionsAlive=enemies.some(e=>e.alive&&!e.boss);
   for(const e of enemies){if(!e.alive)continue;
+   if(e.boss&&minionsAlive)continue;
    const dx=player.position.x-e.g.position.x,dz=player.position.z-e.g.position.z,d=Math.hypot(dx,dz);
    if(d<18&&d>1.35){e.g.position.x+=dx/d*dt*(e.boss?1.5:1.15);e.g.position.z+=dz/d*dt*(e.boss?1.5:1.15);}
    if(d<1.4){health=Math.max(0,health-dt*(e.boss?16:7));}
    e.g.position.y=Math.sin(performance.now()*.003+e.baseZ)*.08;
   }
   for(let i=projectiles.length-1;i>=0;i--){
-   const p=projectiles[i];p.m.position.z-=dt*19;p.life-=dt;
+   const p=projectiles[i];p.m.position.addScaledVector(p.v,dt*19);p.life-=dt;
    let consumed=false;
    for(const e of enemies){if(!e.alive)continue;if(p.m.position.distanceTo(e.g.position.clone().add(new THREE.Vector3(0,1,0)))<1.4){e.hp-=3;consumed=true;if(e.hp<=0){e.alive=false;scene.remove(e.g);kills++;}break;}}
    if(consumed||p.life<=0){scene.remove(p.m);projectiles.splice(i,1);}
   }
   if(health<=0){health=100;hunger=Math.max(25,hunger);thirst=Math.max(25,thirst);player.position.set(0,0,8);showMessage('You were defeated. You returned to the last camp.');}
+  document.getElementById('interactBtn').innerHTML=enemies.some(e=>e.alive)?'BOSS<br>LOCKED':'NEXT<br>LEVEL';
   updateBars();
  }
  const target=new THREE.Vector3(player.position.x,player.position.y+1.1,player.position.z);
