@@ -68,7 +68,7 @@
     <button id="jumpBtn">JUMP</button>
     <button id="attackBtn">SWORD</button>
     <button id="spellBtn">FIRE<br>15 MP</button>
-    <button id="interactBtn">NEXT<br>LEVEL</button>
+    <button id="interactBtn">NEXT<br>LEVEL</button><button id="gatherBtn">GATHER</button><button id="eatBtn">EAT</button><button id="drinkBtn">DRINK</button>
   </div>
 </div>
 <div id="overlay">
@@ -260,7 +260,7 @@ stickZone.addEventListener('pointerup',resetStick);stickZone.addEventListener('p
 document.getElementById('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(grounded){jumpV=7.5;grounded=false;}});
 document.getElementById('attackBtn').addEventListener('pointerdown',e=>{e.preventDefault();slash();});
 document.getElementById('spellBtn').addEventListener('pointerdown',e=>{e.preventDefault();fireball();});
-document.getElementById('interactBtn').addEventListener('pointerdown',e=>{e.preventDefault();nextLevel();});
+document.getElementById('interactBtn').addEventListener('pointerdown',e=>{e.preventDefault();nextLevel();});\ndocument.getElementById('gatherBtn').addEventListener('pointerdown',e=>{e.preventDefault();collectSupplies();});\ndocument.getElementById('eatBtn').addEventListener('pointerdown',e=>{e.preventDefault();consume('food');});\ndocument.getElementById('drinkBtn').addEventListener('pointerdown',e=>{e.preventDefault();consume('water');});
 const keys={};
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&grounded){jumpV=7.5;grounded=false;}if(e.key.toLowerCase()==='j')slash();if(e.key.toLowerCase()==='k')fireball();});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);\naddEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='e')collectSupplies();if(e.key.toLowerCase()==='f')consume('food');if(e.key.toLowerCase()==='g')consume('water');});
