@@ -181,10 +181,14 @@ function buildDungeon(){
  const rooms=[{x:1000,z:1000,w:34,d:30},{x:1000,z:1045,w:28,d:28},{x:1045,z:1045,w:34,d:34},{x:1045,z:1095,w:26,d:26}];
  for(const r of rooms){
   dungeonBlock(r.x,-.25,r.z,r.w,.5,r.d,dungeonFloorMat);
-  dungeonBlock(r.x,3.5,r.z-r.d/2,r.w,7,.8);
-  dungeonBlock(r.x,3.5,r.z+r.d/2,r.w,7,.8);
-  dungeonBlock(r.x-r.w/2,3.5,r.z,.8,7,r.d);
-  dungeonBlock(r.x+r.w/2,3.5,r.z,.8,7,r.d);
+  // Leave centered door openings on every side so the chambers connect.
+  const sideWidth=(r.w-10)/2, sideOffset=(r.w+10)/4, depthWidth=(r.d-10)/2, depthOffset=(r.d+10)/4;
+  for(const sign of [-1,1]){
+   dungeonBlock(r.x+sign*sideOffset,3.5,r.z-r.d/2,sideWidth,7,.8);
+   dungeonBlock(r.x+sign*sideOffset,3.5,r.z+r.d/2,sideWidth,7,.8);
+   dungeonBlock(r.x-r.w/2,3.5,r.z+sign*depthOffset,.8,7,depthWidth);
+   dungeonBlock(r.x+r.w/2,3.5,r.z+sign*depthOffset,.8,7,depthWidth);
+  }
  }
  // Open connecting doorways in the shared walls using corridor floors.
  dungeonBlock(1000,-.2,1022,10,.35,16,dungeonFloorMat);
@@ -205,6 +209,12 @@ function buildDungeon(){
  }
 }
 buildDungeon();
+// Surface entrance shrine beside the starting trail.
+dungeonBlock(12,1.8,-25,7,.4,.6,mats.gold);
+dungeonBlock(8.5,1.5,-25,.5,3.2,.6,mats.gold);
+dungeonBlock(15.5,1.5,-25,.5,3.2,.6,mats.gold);
+const surfaceDungeonRune=mesh(new THREE.TorusGeometry(1.15,.12,8,24),dungeonGlowMat,12,2,-25);
+surfaceDungeonRune.rotation.y=Math.PI/2;
 function useDungeonGate(){
  if(!started)return false;
  const p=player.position;
