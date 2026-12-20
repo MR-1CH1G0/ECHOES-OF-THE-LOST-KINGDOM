@@ -358,7 +358,7 @@ function nextLevel(){
    if(i%2===0)makeEnemy(x*.45,z-5,false);
   }
   // A chapter-long wave of smaller enemies guards the approach to its boss.
-  const minionCount=5+Math.min(5,Math.floor(level/8));
+  const minionCount=5+5*Math.floor(level/10);
   for(let i=0;i<minionCount;i++){
    const z=-24-(i+1)*(length/(minionCount+2));
    const x=(i%2===0?-1:1)*(2.8+(i%3)*1.15);
