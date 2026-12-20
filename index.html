@@ -18,6 +18,12 @@
   .fill { height:100%; width:100%; transition:width .15s; }
   #healthFill { background:linear-gradient(90deg,#b51e35,#ff697a); }
   #manaFill { background:linear-gradient(90deg,#2467cf,#70d9ff); }
+  #survival { position:absolute; top:112px; left:12px; width:min(190px,42vw); padding:8px 10px; background:#06101ab8; border:1px solid #b7c4d455; border-radius:10px; font-size:10px; }
+  .survrow { display:flex; justify-content:space-between; margin:3px 0 2px; color:#e8edf0; }
+  .miniBar { height:6px; background:#26313b; border-radius:8px; overflow:hidden; margin-bottom:5px; }
+  .miniFill { height:100%; width:100%; transition:width .2s; }
+  #hungerFill { background:#d7a44c; } #thirstFill { background:#55c8e5; }
+  #inventory { position:absolute; left:12px; bottom:12px; padding:7px 10px; background:#06101ab8; border:1px solid #b7c4d455; border-radius:10px; font-size:11px; color:#f5d98c; }
   #objective { position:absolute; top:12px; right:12px; max-width:45vw; text-align:right; font-size:12px; padding:8px 10px; background:#06101ab8; border:1px solid #b7c4d455; border-radius:10px; }
   #message { position:absolute; left:50%; top:25%; transform:translateX(-50%); width:min(88vw,620px); text-align:center; font-size:clamp(14px,3.5vw,19px); font-weight:700; color:#fff0bd; opacity:0; transition:opacity .25s; }
   #controls { position:fixed; inset:0; pointer-events:none; }
@@ -48,6 +54,11 @@
     <div class="barlabel">HEALTH</div><div class="bar"><div id="healthFill" class="fill"></div></div>
     <div class="barlabel">MANA</div><div class="bar"><div id="manaFill" class="fill"></div></div>
   </div>
+  <div id="survival">
+    <div class="survrow"><b>HUNGER</b><span id="foodCount">Food 0</span></div><div class="miniBar"><div id="hungerFill" class="miniFill"></div></div>
+    <div class="survrow"><b>THIRST</b><span id="waterCount">Water 0</span></div><div class="miniBar"><div id="thirstFill" class="miniFill"></div></div>
+  </div>
+  <div id="inventory">WOOD 0 · GOLD 0 · RELICS 0</div>
   <div id="objective">Objective: Begin your journey</div>
   <div id="message"></div>
 </div>
@@ -68,7 +79,7 @@
     <p>Long ago, the Heart of Eternity protected Eldoria. When King Aldric shattered it to contain an ancient being called the Hollow One, darkness swallowed the kingdom. The king vanished, and the truth was buried.</p>
     <p>Fifteen years later, shadow creatures attack the village where Kael has grown up. A mysterious guardian gives him a broken sword and one warning: find the fragments, uncover the truth, and never trust the king.</p>
     <p>Now Kael must cross eight dangerous regions to decide the fate of Eldoria.</p>
-    <p class="small">Prototype controls: use the left joystick to move. Tap JUMP, SWORD, or FIRE. This starter version uses simple generated 3D shapes; later, you can replace them with custom models, animations, sound, and detailed terrain.</p>
+    <p class="small">Controls: WASD or left joystick to move · SHIFT to sprint · SPACE to jump · J sword · K firebolt · E collect nearby supplies · F eat · G drink. Gather supplies and survive the wilderness.</p>
     <button id="startBtn">BEGIN THE ADVENTURE</button>
   </div>
 </div>
@@ -153,7 +164,7 @@ const hair=mesh(sphereGeo,mats.dark,0,2.13,-.04,.37,.2,.36); hair.parent.remove(
 const sword=mesh(boxGeo,mats.gold,.52,1.12,-.05,.12,.95,.16); sword.parent.remove(sword); player.add(sword);
 const cape=mesh(boxGeo,mats.dark,0,1.12,.28,.62,.9,.12); cape.parent.remove(cape); player.add(cape);
 player.position.set(0,0,8);
-let health=100,mana=100,started=false,level=0, kills=0, attackCooldown=0, spellCooldown=0, jumpV=0, grounded=true;
+let health=100,mana=100,started=false,level=0, kills=0, attackCooldown=0, spellCooldown=0, jumpV=0, grounded=true;\nlet hunger=100,thirst=100,food=0,water=0,woodCount=0,treasure=0,relicCount=0;
 const chapterNames=['The Burning Village','The Forest of Whispers','The Ruins of Eldoria','The Mountain of Ashes','The Drowned City','The Kingdom of Shadows','The Fall of the Hollow One','The Last Light'];
 const chapterGoals=['Escape the village and defeat 3 shadow creatures.','Find the Guardian Rune in the whispering forest.','Reach the ruined palace and claim the first fragment.','Cross the ash platforms and survive the volcanic pass.','Explore the drowned ruins and recover the third fragment.','Enter the Shadow Realm and find the imprisoned king.','Defeat the Hollow One’s guardians.','Reach the throne and choose Eldoria’s fate.'];
 const chapterColors=[0x91b9c8,0x638d83,0x9b9b9b,0xe28b58,0x327f9c,0x3a315f,0x251e36,0xf0c98a];
@@ -169,6 +180,48 @@ function makeEnemy(x,z,boss=false){
 for(let i=0;i<7;i++) makeEnemy((i%2?1:-1)*(2.4+Math.random()*2),-8-i*8);
 makeEnemy(0,-72,true);
 const projectiles=[];
+const supplies=[];
+const supplyMats={
+ food:new THREE.MeshStandardMaterial({color:0xd94d54,emissive:0x481018}),
+ water:new THREE.MeshStandardMaterial({color:0x42cbe8,emissive:0x124d68,metalness:.25}),
+ wood:new THREE.MeshStandardMaterial({color:0x9b6840}),
+ treasure:new THREE.MeshStandardMaterial({color:0xffd05a,emissive:0x81500d,emissiveIntensity:1.3}),
+ relic:new THREE.MeshStandardMaterial({color:0x8beaff,emissive:0x188eb5,emissiveIntensity:2})
+};
+function addSupply(type,x,z){
+ const g=new THREE.Group();g.position.set(x,.65,z);
+ const geo=type==='wood'?new THREE.CylinderGeometry(.18,.24,.8,7):type==='treasure'?new THREE.BoxGeometry(.65,.48,.5):new THREE.OctahedronGeometry(.38,0);
+ const item=new THREE.Mesh(geo,supplyMats[type]);item.castShadow=true;g.add(item);
+ const halo=new THREE.Mesh(new THREE.TorusGeometry(.55,.035,6,24),mats.gold);halo.rotation.x=Math.PI/2;g.add(halo);
+ scene.add(g);supplies.push({g,type,active:true,phase:Math.random()*6});
+}
+for(let i=0;i<32;i++){
+ const z=-5-Math.random()*92,x=(Math.random()-.5)*8.5;
+ const types=['food','water','wood','treasure','food','wood','water'];
+ addSupply(types[i%types.length],x,z);
+}
+for(let i=0;i<5;i++)addSupply('relic',(Math.random()-.5)*8,-18-i*15);
+function collectSupplies(){
+ let got=false;
+ for(const s of supplies){if(!s.active)continue;
+  if(Math.hypot(player.position.x-s.g.position.x,player.position.z-s.g.position.z)<1.65){
+   s.active=false;scene.remove(s.g);got=true;
+   if(s.type==='food'){food++;showMessage('Wild berries collected. Press F to eat.');}
+   if(s.type==='water'){water++;showMessage('Fresh water collected. Press G to drink.');}
+   if(s.type==='wood'){woodCount++;showMessage('Wood gathered.');}
+   if(s.type==='treasure'){treasure+=10;showMessage('Treasure found: +10 gold!');}
+   if(s.type==='relic'){relicCount++;treasure+=20;showMessage('Ancient relic recovered! +20 gold.');}
+   updateBars();break;
+  }
+ }
+ if(!got)showMessage('No supplies nearby. Explore the trail.');
+}
+function consume(kind){
+ if(kind==='food'&&food>0){food--;hunger=Math.min(100,hunger+32);showMessage('You eat berries. Hunger restored.');}
+ else if(kind==='water'&&water>0){water--;thirst=Math.min(100,thirst+38);showMessage('You drink fresh water. Thirst restored.');}
+ else showMessage(kind==='food'?'No food in your pack.':'No water in your pack.');
+ updateBars();
+}
 function fireball(){
  if(mana<15||spellCooldown>0)return;
  mana-=15; spellCooldown=.6; updateBars();
@@ -186,7 +239,7 @@ function slash(){
 }
 function updateBars(){
  document.getElementById('healthFill').style.width=health+'%';
- document.getElementById('manaFill').style.width=mana+'%';
+ document.getElementById('manaFill').style.width=mana+'%';\n document.getElementById('hungerFill').style.width=hunger+'%';document.getElementById('thirstFill').style.width=thirst+'%';\n document.getElementById('foodCount').textContent='Food '+food;document.getElementById('waterCount').textContent='Water '+water;\n document.getElementById('inventory').textContent='WOOD '+woodCount+' · GOLD '+treasure+' · RELICS '+relicCount;
  document.getElementById('chapter').textContent='CHAPTER '+(level+1)+' — '+chapterNames[level].toUpperCase();
  document.getElementById('objective').textContent='Objective: '+chapterGoals[level]+'  ('+kills+' foes defeated)';
 }
@@ -210,7 +263,7 @@ document.getElementById('spellBtn').addEventListener('pointerdown',e=>{e.prevent
 document.getElementById('interactBtn').addEventListener('pointerdown',e=>{e.preventDefault();nextLevel();});
 const keys={};
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&grounded){jumpV=7.5;grounded=false;}if(e.key.toLowerCase()==='j')slash();if(e.key.toLowerCase()==='k')fireball();});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);\naddEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='e')collectSupplies();if(e.key.toLowerCase()==='f')consume('food');if(e.key.toLowerCase()==='g')consume('water');});
 function nextLevel(){
  if(!started)return;
  if(level<7){
@@ -259,7 +312,7 @@ function animate(){
  const dt=Math.min(clock.getDelta(),.035);
  if(started){
   attackCooldown=Math.max(0,attackCooldown-dt);spellCooldown=Math.max(0,spellCooldown-dt);
-  mana=Math.min(100,mana+dt*2.2);
+  mana=Math.min(100,mana+dt*2.2);\n  hunger=Math.max(0,hunger-dt*.22);thirst=Math.max(0,thirst-dt*.34);\n  if(hunger<=0||thirst<=0)health=Math.max(0,health-dt*4);
   const forward=-(joy.y||0), side=joy.x||0;
   let f=forward+(keys.w?1:0)-(keys.s?1:0), s=side+(keys.d?1:0)-(keys.a?1:0);
   const len=Math.hypot(f,s)||1;f/=len;s/=len;
@@ -269,7 +322,7 @@ function animate(){
   jumpV-=18*dt;player.position.y+=jumpV*dt;
   if(player.position.y<=0){player.position.y=0;jumpV=0;grounded=true;}
   player.rotation.y=Math.atan2(s,-f||.001);
-  // Basic enemy pursuit and contact damage
+  for(const item of supplies){if(item.active){item.g.rotation.y+=dt*.9;item.g.position.y=.65+Math.sin(performance.now()*.002+item.phase)*.13;if(Math.hypot(player.position.x-item.g.position.x,player.position.z-item.g.position.z)<1.35){item.active=false;scene.remove(item.g);if(item.type==='food')food++;else if(item.type==='water')water++;else if(item.type==='wood')woodCount++;else if(item.type==='treasure')treasure+=10;else {relicCount++;treasure+=20;}showMessage(item.type==='relic'?'Ancient relic recovered!':'Supplies collected.');updateBars();}}}\n  // Basic enemy pursuit and contact damage
   for(const e of enemies){if(!e.alive)continue;
    const dx=player.position.x-e.g.position.x,dz=player.position.z-e.g.position.z,d=Math.hypot(dx,dz);
    if(d<18&&d>1.35){e.g.position.x+=dx/d*dt*(e.boss?1.5:1.15);e.g.position.z+=dz/d*dt*(e.boss?1.5:1.15);}
@@ -282,7 +335,7 @@ function animate(){
    for(const e of enemies){if(!e.alive)continue;if(p.m.position.distanceTo(e.g.position.clone().add(new THREE.Vector3(0,1,0)))<1.4){e.hp-=3;consumed=true;if(e.hp<=0){e.alive=false;scene.remove(e.g);kills++;}break;}}
    if(consumed||p.life<=0){scene.remove(p.m);projectiles.splice(i,1);}
   }
-  if(health<=0){health=100;player.position.set(0,0,8);showMessage('You were defeated. You returned to the last camp.');}
+  if(health<=0){health=100;hunger=Math.max(25,hunger);thirst=Math.max(25,thirst);player.position.set(0,0,8);showMessage('You were defeated. You returned to the last camp.');}
   updateBars();
  }
  const target=new THREE.Vector3(player.position.x,player.position.y+1.1,player.position.z);
