@@ -119,6 +119,7 @@ const mats = {
 const boxGeo = new THREE.BoxGeometry(1,1,1);
 const sphereGeo = new THREE.SphereGeometry(1,12,10);
 let chapterObjects=[],buildingChapter=false;
+const dungeonChests=[];
 function mesh(geo, mat, x,y,z,sx=1,sy=1,sz=1) {
  const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true; m.receiveShadow=true; scene.add(m); if(buildingChapter)chapterObjects.push(m); return m;
 }
@@ -240,7 +241,6 @@ function useDungeonGate(){
 }
 
 const enemies=[];
-const dungeonChests=[];
 function makeEnemy(x,z,boss=false){
  const g=new THREE.Group(); scene.add(g);
  const ebody=new THREE.Mesh(boss?new THREE.DodecahedronGeometry(.9):new THREE.BoxGeometry(.8,1.25,.65),boss?mats.enemy:mats.dark);
