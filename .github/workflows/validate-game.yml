@@ -40,7 +40,7 @@ jobs:
               "boss-gated chapter advancement": "const remaining=enemies.filter(e=>e.alive);" in js,
               "boss waits for minion wave": "if(e.boss&&minionsAlive)continue;" in js,
               "mobile dungeon interaction": "if(!useDungeonGate())nextLevel();" in js,
-              "shift sprint": "keys.shift?9:6" in js,
+              "shift sprint": "keys[bindings.sprint]?9:6" in js,
               "directional firebolt movement": "p.m.position.addScaledVector(p.v,dt*19)" in js,
               "chapter supply restock": "for(let i=0;i<12;i++){const x=" in js,
               "boss spawned after minion wave": js.find("for(let i=0;i<minionCount;i++)") < js.find("makeEnemy(0,-(length+42),true);"),
