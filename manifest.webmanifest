@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Echoes of the Lost Kingdom",
+  "short_name": "Echoes",
+  "description": "A 3D fantasy adventure across fifty chapters.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#08111a",
+  "theme_color": "#0d1b29",
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
