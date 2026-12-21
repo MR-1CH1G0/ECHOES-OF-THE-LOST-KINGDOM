@@ -21,9 +21,28 @@
   "build": {
     "appId": "com.eldoria.echoes",
     "productName": "Echoes of the Lost Kingdom",
-    "files": ["main.cjs", "www/**/*", "package.json"],
-    "directories": { "output": "release" },
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
-  }
+    "files": [
+      "main.cjs",
+      "www/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "main": "main.cjs"
 }
