@@ -44,6 +44,12 @@
   .eyebrow { color:#8bd8f5; font-weight:800; letter-spacing:.15em; font-size:11px; }
   #overlay p { line-height:1.55; color:#d7e2ed; }
   #startBtn { width:100%; margin-top:12px; min-height:52px; background:#a56b2b; font-size:16px; }
+  #settingsBtn { width:100%; margin-top:8px; min-height:44px; background:#25445b; }
+  #controlSettings { display:none; margin-top:14px; padding:14px; border:1px solid #8bd8f566; border-radius:14px; background:#071522; }
+  .bindRow { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:7px 0; color:#d7e2ed; font-size:13px; }
+  .bindRow button { min-width:92px; min-height:38px; border-radius:10px; background:#31516a; }
+  #settingsHint { font-size:11px; color:#8bd8f5; min-height:18px; }
+
   .small { font-size:12px!important; color:#aebdca!important; }
   @media (max-width:430px) { #objective { top:100px; max-width:52vw; } #bars { top:62px; } }
 </style>
@@ -85,6 +91,14 @@
     <p>Now Kael must cross fifty dangerous chapters to decide the fate of Eldoria.</p>
     <p class="small">Controls: WASD or left joystick to move · SHIFT to sprint · SPACE to jump · J sword · K firebolt · E collect supplies / enter or exit the dungeon · F eat · G drink. Explore the 100,000 × 100,000 wilderness and survive the Ancient Dungeon.</p>
     <button id="startBtn">BEGIN THE ADVENTURE</button>
+    <button id="settingsBtn" type="button">CUSTOMIZE CONTROLS</button>
+    <div id="controlSettings">
+      <b>KEYBOARD CONTROLS</b>
+      <p class="small">Select an action, then press the key you want to use. Changes are saved on this device.</p>
+      <div id="bindingRows"></div>
+      <div id="settingsHint">Default controls are shown. Avoid assigning the same key twice.</div>
+      <button id="resetBindings" type="button">RESET DEFAULTS</button>
+    </div>
   </div>
 </div>
 <script type="module">
@@ -374,10 +388,54 @@ document.getElementById('interactBtn').addEventListener('pointerdown',e=>{e.prev
 document.getElementById('gatherBtn').addEventListener('pointerdown',e=>{e.preventDefault();collectSupplies();});
 document.getElementById('eatBtn').addEventListener('pointerdown',e=>{e.preventDefault();consume('food');});
 document.getElementById('drinkBtn').addEventListener('pointerdown',e=>{e.preventDefault();consume('water');});
+const defaultBindings={forward:'w',backward:'s',left:'a',right:'d',sprint:'shift',jump:'space',sword:'j',spell:'k',interact:'e',gather:'r',eat:'f',drink:'g'};
+let bindings={...defaultBindings};
+try{bindings={...defaultBindings,...JSON.parse(localStorage.getItem('eldoriaControls')||'{}')};}catch{}
+const bindingLabels={forward:'Move forward',backward:'Move backward',left:'Move left',right:'Move right',sprint:'Sprint',jump:'Jump',sword:'Sword attack',spell:'Cast firebolt',interact:'Interact / dungeon',gather:'Gather supplies',eat:'Eat food',drink:'Drink water'};
 const keys={};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&grounded){jumpV=7.5;grounded=false;}if(e.key.toLowerCase()==='j')slash();if(e.key.toLowerCase()==='k')fireball();});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-addEventListener('keydown',e=>{if(e.repeat)return;if(e.key.toLowerCase()==='e'){if(!useDungeonGate())collectSupplies();}if(e.key.toLowerCase()==='f')consume('food');if(e.key.toLowerCase()==='g')consume('water');});
+const bindingRows=document.getElementById('bindingRows');
+function prettyKey(k){return k===' '?'SPACE':k.toUpperCase();}
+function renderBindings(){
+ bindingRows.innerHTML='';
+ for(const [action,label] of Object.entries(bindingLabels)){
+  const row=document.createElement('div');row.className='bindRow';
+  const name=document.createElement('span');name.textContent=label;
+  const btn=document.createElement('button');btn.type='button';btn.textContent=prettyKey(bindings[action]);btn.addEventListener('click',()=>captureBinding(action,btn));
+  row.append(name,btn);bindingRows.append(row);
+ }
+}
+let captureAction=null;
+function captureBinding(action,button){
+ captureAction=action;button.textContent='PRESS KEY…';
+ document.getElementById('settingsHint').textContent='Press a key for '+bindingLabels[action]+'. Escape cancels.';
+}
+function saveBindings(){localStorage.setItem('eldoriaControls',JSON.stringify(bindings));renderBindings();document.getElementById('settingsHint').textContent='Controls saved on this device.';}
+document.getElementById('settingsBtn').addEventListener('click',()=>{const box=document.getElementById('controlSettings');box.style.display=box.style.display==='block'?'none':'block';renderBindings();});
+document.getElementById('resetBindings').addEventListener('click',()=>{bindings={...defaultBindings};saveBindings();});
+addEventListener('keydown',e=>{
+ if(captureAction){
+  e.preventDefault();
+  if(e.key==='Escape'){captureAction=null;renderBindings();document.getElementById('settingsHint').textContent='Rebinding cancelled.';return;}
+  if(e.key.length===1||['Shift','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+   const value=e.key===' '?' ':e.key.toLowerCase();
+   const conflict=Object.keys(bindings).find(k=>k!==captureAction&&bindings[k]===value);
+   if(conflict){document.getElementById('settingsHint').textContent='That key is already assigned to '+bindingLabels[conflict]+'. Choose another.';renderBindings();captureAction=null;return;}
+   bindings[captureAction]=value;captureAction=null;saveBindings();
+  }
+  return;
+ }
+ const key=e.key.toLowerCase(), code=e.code==='Space'?' ':key;
+ keys[code]=true;
+ if(code===bindings.jump&&grounded){jumpV=7.5;grounded=false;}
+ if(code===bindings.sword)slash();
+ if(code===bindings.spell)fireball();
+ if(e.repeat)return;
+ if(code===bindings.interact){if(!useDungeonGate())collectSupplies();}
+ if(code===bindings.gather)collectSupplies();
+ if(code===bindings.eat)consume('food');
+ if(code===bindings.drink)consume('water');
+});
+addEventListener('keyup',e=>{keys[e.code==='Space'?' ':e.key.toLowerCase()]=false;});
 function nextLevel(){
  if(!started)return;
  const remaining=enemies.filter(e=>e.alive);
@@ -447,9 +505,9 @@ function animate(){
   hunger=Math.max(0,hunger-dt*.22);thirst=Math.max(0,thirst-dt*.34);
   if(hunger<=0||thirst<=0)health=Math.max(0,health-dt*4);
   const forward=-(joy.y||0), side=joy.x||0;
-  let f=forward+(keys.w?1:0)-(keys.s?1:0), s=side+(keys.d?1:0)-(keys.a?1:0);
+  let f=forward+(keys[bindings.forward]?1:0)-(keys[bindings.backward]?1:0), s=side+(keys[bindings.right]?1:0)-(keys[bindings.left]?1:0);
   const len=Math.hypot(f,s)||1;f/=len;s/=len;
-  const moveSpeed=keys.shift?9:6;
+  const moveSpeed=keys[bindings.sprint]?9:6;
   player.position.x+=s*dt*moveSpeed;
   player.position.z-=f*dt*moveSpeed;
   player.position.z=THREE.MathUtils.clamp(player.position.z,-49000,49000);
