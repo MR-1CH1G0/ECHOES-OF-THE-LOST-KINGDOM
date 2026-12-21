@@ -1,0 +1,6 @@
+{
+  "appId": "com.eldoria.echoes",
+  "appName": "Echoes of the Lost Kingdom",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
