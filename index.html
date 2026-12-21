@@ -25,7 +25,9 @@
   #hungerFill { background:#d7a44c; } #thirstFill { background:#55c8e5; }
   #inventory { position:absolute; left:12px; bottom:12px; padding:7px 10px; background:#06101ab8; border:1px solid #b7c4d455; border-radius:10px; font-size:11px; color:#f5d98c; }
   #objective { position:absolute; top:12px; right:12px; max-width:45vw; text-align:right; font-size:12px; padding:8px 10px; background:#06101ab8; border:1px solid #b7c4d455; border-radius:10px; }
-  #message { position:absolute; left:50%; top:25%; transform:translateX(-50%); width:min(88vw,620px); text-align:center; font-size:clamp(14px,3.5vw,19px); font-weight:700; color:#fff0bd; opacity:0; transition:opacity .25s; }
+  #message { position:absolute; left:50%; top:25%; transform:translateX(-50%); width:min(88vw,620px); text-align:center; font-size:clamp(14px,3.5vw,19px); font-weight:700; color:#fff0bd; opacity:0; transition:opacity .25s; letter-spacing:.04em; }
+  #damageFlash { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:2; background:radial-gradient(ellipse at center,transparent 35%,#a90026a8 100%); transition:opacity .12s; }
+  #combatTag { position:absolute; top:12px; left:50%; transform:translateX(-50%); padding:6px 12px; border:1px solid #ff667788; border-radius:20px; background:#310d19bb; color:#ffd7dc; font-size:10px; font-weight:900; letter-spacing:.16em; opacity:0; transition:opacity .2s; }
   #controls { position:fixed; inset:0; pointer-events:none; }
   #stickZone { pointer-events:auto; position:absolute; left:15px; bottom:22px; width:136px; height:136px; border-radius:50%; background:#d8e8ff18; border:2px solid #d8e8ff55; }
   #stick { position:absolute; width:58px; height:58px; left:37px; top:37px; border-radius:50%; background:#d9e8ff88; border:2px solid #fff9; }
@@ -47,7 +49,9 @@
 </style>
 </head>
 <body>
+<div id="damageFlash"></div>
 <div id="hud">
+  <div id="combatTag">DANGER — HOSTILES NEARBY</div>
   <div id="brand">ECHOES OF THE LOST KINGDOM</div>
   <div id="chapter">PROLOGUE</div>
   <div id="bars">
@@ -241,14 +245,20 @@ function useDungeonGate(){
 }
 
 const enemies=[];
+const enemyShots=[];
+let playerHurtCooldown=0;
 function makeEnemy(x,z,boss=false){
  const g=new THREE.Group(); scene.add(g);
  const ebody=new THREE.Mesh(boss?new THREE.DodecahedronGeometry(.9):new THREE.BoxGeometry(.8,1.25,.65),boss?mats.enemy:mats.dark);
  ebody.position.y=boss?1.15:.8; ebody.castShadow=true; g.add(ebody);
- const eyeMat=new THREE.MeshBasicMaterial({color:0xff304c});
+ const eyeMat=new THREE.MeshBasicMaterial({color:0xff304c,emissive:0x8d001b,emissiveIntensity:1.8});
  for(const dx of [-.2,.2]){const eye=new THREE.Mesh(new THREE.SphereGeometry(boss?.09:.07,8,8),eyeMat); eye.position.set(dx,ebody.position.y+.12,-.34);g.add(eye);}
+ // Jagged horns and shoulders give each shadow creature a more readable silhouette.
+ const hornGeo=new THREE.ConeGeometry(boss?.2:.13,boss?.62:.38,5);
+ for(const dx of [-.32,.32]){const horn=new THREE.Mesh(hornGeo,mats.gold);horn.position.set(dx,boss?2.05:1.35,0);horn.rotation.z=dx<0?.32:-.32;g.add(horn);}
+ const aura=new THREE.Mesh(new THREE.TorusGeometry(boss?1.05:.72,.045,6,24),new THREE.MeshBasicMaterial({color:boss?0xff9a35:0xd52e5b,transparent:true,opacity:.55}));aura.rotation.x=Math.PI/2;aura.position.y=.12;g.add(aura);
  if(boss)g.scale.setScalar(1.65); else g.scale.setScalar(.72);
- g.position.set(x,0,z); enemies.push({g,hp:boss?10+Math.floor(level/5)*2:2,boss,alive:true,hit:0,baseX:x,baseZ:z}); return g;
+ g.position.set(x,0,z); enemies.push({g,hp:boss?10+Math.floor(level/5)*2:2,boss,alive:true,hit:0,baseX:x,baseZ:z,attackCooldown:.7+Math.random(),windup:0,attackFlash:0}); return g;
 }
 for(let i=0;i<5;i++) makeEnemy((i%2?1:-1)*(2.4+Math.random()*2),-8-i*8);
 makeEnemy(0,-72,true);
@@ -304,12 +314,21 @@ function fireball(){
  showMessage('Firebolt cast!');
 }
 function slash(){
- if(attackCooldown>0)return; attackCooldown=.45;
- sword.rotation.z=-1.1; setTimeout(()=>sword.rotation.z=0,180);
- let hit=false;
- for(const e of enemies){if(!e.alive)continue; const d=e.g.position.distanceTo(player.position); if(d<3.3){e.hp-=1;e.hit=.18;hit=true;if(e.hp<=0){e.alive=false;scene.remove(e.g);kills++;mana=Math.min(100,mana+5);}}}
- if(hit)showMessage('A shadow recoils from your blade.');
+ if(attackCooldown>0)return; attackCooldown=.42;
+ sword.rotation.z=-1.25; setTimeout(()=>sword.rotation.z=0,190);
+ let hit=0;
+ const facing=new THREE.Vector3(Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y));
+ for(const e of enemies){if(!e.alive)continue;const offset=e.g.position.clone().sub(player.position);const d=offset.length();if(d<3.5&&d>0&&facing.dot(offset.normalize())>-.05){e.hp-=1;hit++;if(e.hp<=0){e.alive=false;scene.remove(e.g);kills++;mana=Math.min(100,mana+7);treasure+=5;}}}
+ if(hit)showMessage(hit>1?'Cleave! Multiple shadows struck.':'Direct hit! The shadow staggers.');
  updateBars();
+}
+function damagePlayer(amount,source){
+ if(playerHurtCooldown>0)return;
+ playerHurtCooldown=.62;health=Math.max(0,health-amount);
+ document.getElementById('damageFlash').style.opacity='.9';
+ setTimeout(()=>document.getElementById('damageFlash').style.opacity='0',150);
+ const away=player.position.clone().sub(source);away.y=0;if(away.lengthSq()>.001){away.normalize();player.position.addScaledVector(away,.8);}
+ showMessage('HIT! Evade the shadows and strike back.');
 }
 function updateBars(){
  document.getElementById('healthFill').style.width=health+'%';
@@ -426,23 +445,42 @@ function animate(){
   if(jumpV<=0){for(const p of platforms){const top=p.position.y+p.scale.y/2;if(player.position.x>=p.position.x-p.scale.x/2-.3&&player.position.x<=p.position.x+p.scale.x/2+.3&&player.position.z>=p.position.z-p.scale.z/2-.3&&player.position.z<=p.position.z+p.scale.z/2+.3&&player.position.y<=top&&player.position.y>=top-.65){player.position.y=top;jumpV=0;grounded=true;break;}}}
   if(Math.hypot(s,f)>.05)player.rotation.y=Math.atan2(s,f);
   for(const item of supplies){if(item.active){item.g.rotation.y+=dt*.9;item.g.position.y=.65+Math.sin(performance.now()*.002+item.phase)*.13;if(Math.hypot(player.position.x-item.g.position.x,player.position.z-item.g.position.z)<1.35){item.active=false;scene.remove(item.g);if(item.type==='food')food++;else if(item.type==='water')water++;else if(item.type==='wood')woodCount++;else if(item.type==='treasure')treasure+=10;else {relicCount++;treasure+=20;}showMessage(item.type==='relic'?'Ancient relic recovered!':'Supplies collected.');updateBars();}}}
-  // Basic enemy pursuit and contact damage
+  // Shadow creatures hunt the player, telegraph attacks, then strike. The boss also hurls ranged bolts.
+  playerHurtCooldown=Math.max(0,playerHurtCooldown-dt);
   const minionsAlive=enemies.some(e=>e.alive&&!e.boss);
+  let nearbyThreat=false;
   for(const e of enemies){if(!e.alive)continue;
    if(e.boss&&minionsAlive)continue;
    const dx=player.position.x-e.g.position.x,dz=player.position.z-e.g.position.z,d=Math.hypot(dx,dz);
-   if(d<18&&d>1.35){e.g.position.x+=dx/d*dt*(e.boss?1.5:1.15);e.g.position.z+=dz/d*dt*(e.boss?1.5:1.15);}
-   if(d<1.4){health=Math.max(0,health-dt*(e.boss?16:7));}
+   if(d<24)nearbyThreat=true;
+   e.attackCooldown-=dt;e.windup=Math.max(0,e.windup-dt);
+   if(d<19&&d>2.0){const speed=e.boss?1.9:1.45;e.g.position.x+=dx/d*dt*speed;e.g.position.z+=dz/d*dt*speed;}
+   if(e.windup>0){e.g.children[0].material=mats.fire;e.g.scale.multiplyScalar(1+dt*.45);}
+   else {
+    e.g.children[0].material=e.boss?mats.enemy:mats.dark;
+    if(e.attackCooldown<=0&&d<(e.boss?15:2.35)){
+     e.attackCooldown=e.boss?2.25:1.55;
+     if(e.boss&&d>4.2){
+      const dir=new THREE.Vector3(dx,0,dz).normalize();
+      const orb=mesh(sphereGeo,mats.fire,e.g.position.x,1.65,e.g.position.z,.34,.34,.34);
+      enemyShots.push({m:orb,v:dir,life:3.2,damage:13});
+      showMessage('THE HOLLOW GUARDIAN CASTS A SHADOW BOLT!');
+     } else {e.windup=.42;e.attackFlash=.42;}
+    }
+   }
+   if(e.windup<=0&&e.attackFlash>0){e.attackFlash=Math.max(0,e.attackFlash-dt);if(e.attackFlash===0&&d<2.8)damagePlayer(e.boss?19:11,e.g.position);}
    e.g.position.y=Math.sin(performance.now()*.003+e.baseZ)*.08;
   }
+  document.getElementById('combatTag').style.opacity=nearbyThreat?'1':'0';
+  for(let i=enemyShots.length-1;i>=0;i--){const shot=enemyShots[i];shot.m.position.addScaledVector(shot.v,dt*8.5);shot.life-=dt;if(shot.m.position.distanceTo(player.position.clone().add(new THREE.Vector3(0,1,0)))<1.25){damagePlayer(shot.damage,shot.m.position);shot.life=0;}if(shot.life<=0){scene.remove(shot.m);enemyShots.splice(i,1);}}
   for(let i=projectiles.length-1;i>=0;i--){
    const p=projectiles[i];p.m.position.addScaledVector(p.v,dt*19);p.life-=dt;
    let consumed=false;
    for(const e of enemies){if(!e.alive)continue;if(p.m.position.distanceTo(e.g.position.clone().add(new THREE.Vector3(0,1,0)))<1.4){e.hp-=3;consumed=true;if(e.hp<=0){e.alive=false;scene.remove(e.g);kills++;}break;}}
    if(consumed||p.life<=0){scene.remove(p.m);projectiles.splice(i,1);}
   }
-  if(health<=0){health=100;hunger=Math.max(25,hunger);thirst=Math.max(25,thirst);player.position.set(0,0,8);showMessage('You were defeated. You returned to the last camp.');}
-  document.getElementById('interactBtn').innerHTML=enemies.some(e=>e.alive)?'BOSS<br>LOCKED':'NEXT<br>LEVEL';
+  if(health<=0){health=100;hunger=Math.max(25,hunger);thirst=Math.max(25,thirst);player.position.set(0,0,8);playerHurtCooldown=1.5;showMessage('You were defeated. You returned to the last camp.');}
+  document.getElementById('interactBtn').innerHTML=enemies.some(e=>e.alive)?'FIGHT<br>ON':'NEXT<br>LEVEL';
   updateBars();
  }
  const target=new THREE.Vector3(player.position.x,player.position.y+1.1,player.position.z);
