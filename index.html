@@ -455,7 +455,7 @@ function animate(){
    if(d<24)nearbyThreat=true;
    e.attackCooldown-=dt;e.windup=Math.max(0,e.windup-dt);
    if(d<19&&d>2.0){const speed=e.boss?1.9:1.45;e.g.position.x+=dx/d*dt*speed;e.g.position.z+=dz/d*dt*speed;}
-   if(e.windup>0){e.g.children[0].material=mats.fire;e.g.scale.multiplyScalar(1+dt*.45);}
+   if(e.windup>0){e.g.children[0].material=mats.fire;e.g.scale.setScalar((e.boss?1.65:.72)*(1+Math.sin((.42-e.windup)*Math.PI/.42)*.13));}
    else {
     e.g.children[0].material=e.boss?mats.enemy:mats.dark;
     if(e.attackCooldown<=0&&d<(e.boss?15:2.35)){
