@@ -1,0 +1,29 @@
+{
+  "name": "echoes-of-the-lost-kingdom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Echoes of the Lost Kingdom - 3D fantasy adventure",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "android:sync": "npm run build:web && cap sync android",
+    "desktop": "electron ."
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.eldoria.echoes",
+    "productName": "Echoes of the Lost Kingdom",
+    "files": ["main.cjs", "www/**/*", "package.json"],
+    "directories": { "output": "release" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
